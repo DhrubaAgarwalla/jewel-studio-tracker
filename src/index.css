@@ -1310,10 +1310,36 @@ select.form-control option {
 @media (max-width: 768px) {
   .stats-grid {
     grid-template-columns: 1fr 1fr;
+    gap: var(--space-xs);
   }
 
   .stat-card .stat-value {
     font-size: 1.35rem;
+  }
+
+  .page-header.flex-between {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-md);
+  }
+  
+  .page-header.flex-between .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .filter-tabs {
+    flex-wrap: wrap;
+  }
+  
+  .filter-tabs button:not(.toggle-option) {
+    flex: 1 1 auto;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .modal-overlay {
+    padding: var(--space-sm);
   }
 
   .modal-content {
@@ -1328,10 +1354,26 @@ select.form-control option {
   .toast {
     min-width: auto;
   }
+  
+  .table-wrapper {
+    margin: 0 calc(-1 * var(--space-md));
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+  }
 }
 
 @media (max-width: 480px) {
   .stats-grid {
     grid-template-columns: 1fr;
+  }
+  
+  .table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .table-search {
+    max-width: 100%;
   }
 }
