@@ -276,9 +276,7 @@ export default function Sales() {
           <h1>Sales</h1>
           <p>{isAdmin ? 'All sales records' : 'Partner sales'}</p>
         </div>
-        {isAdmin && (
-          <button className="btn btn-primary" onClick={openAddModal}>+ New Sale</button>
-        )}
+        <button className="btn btn-primary" onClick={openAddModal}>+ New Sale</button>
       </div>
 
       {/* Filters */}
@@ -305,9 +303,7 @@ export default function Sales() {
           <div className="empty-icon">💰</div>
           <h3>No sales found</h3>
           <p>Add your first sale to start tracking profit</p>
-          {isAdmin && (
-            <button className="btn btn-primary mt-md" onClick={openAddModal}>+ New Sale</button>
-          )}
+          <button className="btn btn-primary mt-md" onClick={openAddModal}>+ New Sale</button>
         </div>
       ) : (
         <div className="table-wrapper">
@@ -347,12 +343,8 @@ export default function Sales() {
                     <td>
                       <div className="flex gap-sm">
                         <button className="btn btn-ghost btn-sm" onClick={() => setViewSale(sale)}>👁️</button>
-                        {isAdmin && (
-                          <>
-                            <button className="btn btn-ghost btn-sm" onClick={() => openEditModal(sale)}>✏️</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(sale.id)}>🗑️</button>
-                          </>
-                        )}
+                        <button className="btn btn-ghost btn-sm" onClick={() => openEditModal(sale)}>✏️</button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(sale.id)}>🗑️</button>
                       </div>
                     </td>
                   </tr>
