@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { loadLedger } from '../lib/ledger';
-import { DIRECT, batchCost, batchDetails, directEntry } from '../lib/directImages';
+import { DIRECT, batchCost, batchDetails, directEntry, validCount } from '../lib/directImages';
 import { useToast } from '../components/Toast';
 import Modal from '../components/Modal';
 
@@ -10,11 +10,11 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 function newBatch() {
   const now = new Date();
   const date = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  return { date, count: '', rate: '', method: 'upi', reference: '' };
+  return { date, amount: '', count: '', method: 'upi', reference: '' };
 }
 
 function decode(row) {
-  return { ...batchDetails(row), id: row.id, amount: Number(row.amount), note: row.note };
+  return { ...batchDetails(row), id: row.id, note: row.note };
 }
 
 // Restrict mutations to the original batch, including its last known values.
@@ -44,9 +44,10 @@ export default function DirectImages() {
   if (failed) return <div className="page-container" role="alert">Could not load all direct images. Reload to retry.</div>;
   if (!batches) return <div className="page-container">Loading direct images…</div>;
 
-  const images = batches.reduce((sum, row) => sum + row.count, 0);
+  const images = batches.reduce((sum, row) => sum + (row.count || 0), 0);
   const total = batches.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
-  const cost = draft && batchCost(draft.count, draft.rate);
+  const cost = draft && batchCost(draft.amount);
+  const invalidCount = draft && !validCount(draft.count);
   const field = key => ({
     value: draft[key],
     onChange: event => setDraft({ ...draft, [key]: event.target.value }),
@@ -54,7 +55,7 @@ export default function DirectImages() {
 
   async function save(event) {
     event.preventDefault();
-    if (busy || cost === null) return;
+    if (busy || cost === null || invalidCount) return;
     setBusy(true);
     try {
       const payload = directEntry(draft);
@@ -100,8 +101,8 @@ export default function DirectImages() {
 
       <div className="glass-card mb-lg">
         <div className="direct-totals">
-          <div><span>Images for Abhishek</span><h2>{images.toLocaleString('en-IN')}</h2></div>
-          <div><span>Total at cost</span><h2 className="text-violet">{money(total)}</h2></div>
+          <div><span>Total cost</span><h2 className="text-violet">{money(total)}</h2></div>
+          <div><span>Images with a recorded count</span><h2>{images ? images.toLocaleString('en-IN') : '—'}</h2></div>
         </div>
         <p className="direct-hint">Abhishek reimburses Mukul in full through settlement. These batches add no sales revenue and leave shared profit unchanged.</p>
       </div>
@@ -110,7 +111,7 @@ export default function DirectImages() {
       {batches.length === 0 && (
         <div className="empty-state glass-card mt-md">
           <h4>No direct images yet</h4>
-          <p>Add the image count and cost per image for each delivery.</p>
+          <p>Enter the total cost for each delivery. Image count is optional.</p>
         </div>
       )}
       {[...batches].sort((a, b) => b.date.localeCompare(a.date)).map(row => (
@@ -119,8 +120,8 @@ export default function DirectImages() {
             <div className="direct-meta">
               {new Date(row.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {row.method.toUpperCase()}
             </div>
-            <h4>{row.count.toLocaleString('en-IN')} {row.count === 1 ? 'image' : 'images'} × {money(row.rate)}</h4>
-            {row.reference && <p className="text-secondary">{row.reference}</p>}
+            <h4>{row.reference || 'Direct images'}</h4>
+            {row.count !== '' && <p className="text-secondary">{row.count.toLocaleString('en-IN')} {row.count === 1 ? 'image' : 'images'}</p>}
           </div>
           <strong className="text-violet">{money(row.amount)}</strong>
           <div className="flex gap-sm">
@@ -134,19 +135,19 @@ export default function DirectImages() {
         title={draft?.id ? 'Edit direct images' : 'Direct images for Abhishek'}
         footer={<>
           <button className="btn btn-secondary" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
-          <button className="btn btn-primary" type="submit" form="batch" disabled={busy || cost === null}>
+          <button className="btn btn-primary" type="submit" form="batch" disabled={busy || cost === null || invalidCount}>
             {busy ? 'Saving…' : draft?.id ? 'Update batch' : 'Save batch'}
           </button>
         </>}>
         {draft && <form id="batch" onSubmit={save}>
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="image-count">Image count</label>
-              <input className="form-control" id="image-count" type="number" min="1" step="1" required placeholder="0" {...field('count')} />
+              <label htmlFor="batch-amount">Total cost (₹)</label>
+              <input className="form-control" id="batch-amount" type="number" inputMode="decimal" min="0.01" step="0.01" required autoFocus placeholder="0.00" {...field('amount')} />
             </div>
             <div className="form-group">
-              <label htmlFor="image-rate">Cost per image (₹)</label>
-              <input className="form-control" id="image-rate" type="number" min="0.01" step="0.01" required placeholder="0.00" {...field('rate')} />
+              <label htmlFor="image-count">Image count (optional)</label>
+              <input className="form-control" id="image-count" type="number" inputMode="numeric" min="1" step="1" placeholder="Optional" {...field('count')} />
             </div>
           </div>
           <div className="form-row">
@@ -170,7 +171,8 @@ export default function DirectImages() {
           <div className="calc-summary" aria-live="polite">
             <div className="calc-row"><span>Charged to Abhishek</span><strong className="text-violet">{cost === null ? '—' : money(cost)}</strong></div>
             <div className="calc-row"><span>Shared profit impact</span><span>₹0.00</span></div>
-            {draft.count && draft.rate && cost === null && <p className="text-rose">Use a positive whole count and a cost with up to two decimal places.</p>}
+            {draft.amount !== '' && cost === null && <p className="text-rose">Enter a positive total with up to two decimal places.</p>}
+            {invalidCount && <p className="text-rose">Use a positive whole number or leave the image count blank.</p>}
           </div>
         </form>}
       </Modal>
@@ -180,7 +182,7 @@ export default function DirectImages() {
           <button className="btn btn-secondary" disabled={busy} onClick={() => setRemoving(null)}>Cancel</button>
           <button className="btn btn-danger" disabled={busy} onClick={remove}>Delete batch</button>
         </>}>
-        {removing && <p>This removes {removing.count} images and reverses {money(removing.amount)} from the settlement between Abhishek and Mukul.</p>}
+        {removing && <p>Deleting this batch reverses {money(removing.amount)} from the settlement between Abhishek and Mukul.</p>}
       </Modal>
     </div>
   );
