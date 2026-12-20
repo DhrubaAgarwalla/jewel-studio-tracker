@@ -17,8 +17,8 @@ test('credits and debits stay with their original partners', () => {
     { partner: 'mukul', type: 'db', amount: 300 },
     { partner: 'abhishek', type: 'cr', amount: 300 },
   ]);
-  assert.deepEqual(balances.mukul, { totalCr: 1000, totalDb: 300, net: 700, profitShare: 400, settlement: -300 });
-  assert.deepEqual(balances.abhishek, { totalCr: 300, totalDb: 200, net: 100, profitShare: 400, settlement: 300 });
+  assert.deepEqual(balances.mukul, { totalCr: 1000, totalDb: 300, net: 700, sharedNet: 700, directAdjustment: 0, profitShare: 400, settlement: -300 });
+  assert.deepEqual(balances.abhishek, { totalCr: 300, totalDb: 200, net: 100, sharedNet: 100, directAdjustment: 0, profitShare: 400, settlement: 300 });
 });
 
 test('odd paise and negative amounts reconcile without rounding drift', () => {

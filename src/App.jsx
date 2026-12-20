@@ -4,6 +4,7 @@ import { ToastProvider } from './components/Toast';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Sales from './pages/Sales';
+import DirectImages from './pages/DirectImages';
 import Ledger from './pages/Ledger';
 import MonthlyExpenses from './pages/MonthlyExpenses';
 import MiscExpenses from './pages/MiscExpenses';
@@ -12,6 +13,7 @@ import Settings from './pages/Settings';
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', roles: ['admin', 'partner'] },
   { id: 'sales', label: 'Sales', icon: '💰', roles: ['admin', 'partner'] },
+  { id: 'direct', label: 'Direct Images', icon: '📷', roles: ['admin', 'partner'] },
   { id: 'ledger', label: 'Ledger', icon: '📒', roles: ['admin', 'partner'] },
   { id: 'monthly', label: 'Monthly Costs', icon: '📅', roles: ['admin', 'partner'] },
   { id: 'misc', label: 'Miscellaneous', icon: '📌', roles: ['admin', 'partner'] },
@@ -33,7 +35,8 @@ function AppContent() {
     switch (currentPage) {
       case 'dashboard': return <Dashboard />;
       case 'sales': return <Sales />;
-      case 'ledger': return <Ledger />;
+      case 'direct': return <DirectImages />;
+      case 'ledger': return <Ledger onDirect={() => setCurrentPage('direct')} />;
       case 'monthly': return <MonthlyExpenses />;
       case 'misc': return <MiscExpenses />;
       case 'settings': return role === 'admin' ? <Settings /> : <Dashboard />;

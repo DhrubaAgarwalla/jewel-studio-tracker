@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/Toast';
 import { PARTNERS, getPartnerName, ledgerBalance } from '../lib/partners';
+import { loadLedger } from '../lib/ledger';
+import { directTotal, isDirect } from '../lib/directImages';
 import Modal from '../components/Modal';
 
-export default function Ledger() {
+export default function Ledger({ onDirect }) {
   const { addToast } = useToast();
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,11 +29,7 @@ export default function Ledger() {
 
   async function fetchData() {
     try {
-      const { data } = await supabase
-        .from('ledger_entries')
-        .select('*')
-        .order('date', { ascending: false });
-      setEntries(data || []);
+      setEntries(await loadLedger());
       setLoading(false);
     } catch (err) {
       console.error(err);
@@ -115,6 +113,7 @@ export default function Ledger() {
   // Filter entries by active tab
   const tabEntries = entries.filter(e => e.partner === activeTab);
 
+  const direct = directTotal(entries);
   const currentBalance = ledgerBalance(entries, activeTab);
 
   if (loading) {
@@ -186,6 +185,16 @@ export default function Ledger() {
         </div>
       </div>
 
+      {direct > 0 && (
+        <div className="glass-card mb-lg">
+          <h4>Direct images · {fmt(direct)}</h4>
+          <p className="text-secondary mt-md">{activeTab === 'mukul'
+            ? 'Included in Mukul’s debits. Abhishek reimburses the full cost through settlement.'
+            : 'Charged to Abhishek in settlement. Mukul paid the full cost upfront.'}</p>
+          <button className="btn btn-secondary btn-sm mt-md" onClick={onDirect}>View direct images</button>
+        </div>
+      )}
+
       {/* Entries Table */}
       {tabEntries.length === 0 ? (
         <div className="empty-state glass-card">
@@ -221,18 +230,20 @@ export default function Ledger() {
                   </td>
                   <td style={{ textTransform: 'uppercase', fontSize: '0.75rem' }}>{entry.payment_method}</td>
                   <td style={{ color: 'var(--text-secondary)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {entry.note || '—'}
+                    {isDirect(entry) ? 'Direct images for Abhishek' : entry.note || '—'}
                     {entry.sale_id && (
                       <span style={{ fontSize: '0.65rem', color: 'var(--accent-cyan)', marginLeft: '6px', background: 'var(--accent-cyan-dim)', padding: '1px 6px', borderRadius: 'var(--radius-full)' }}>sale</span>
                     )}
                   </td>
                   <td>
-                    <div className="flex gap-sm">
+                    {isDirect(entry) ? (
+                      <button className="btn btn-secondary btn-sm" onClick={onDirect}>Direct Images</button>
+                    ) : <div className="flex gap-sm">
                       {!entry.sale_id && (
                         <button className="btn btn-ghost btn-sm" onClick={() => openEditModal(entry)}>✏️</button>
                       )}
                       <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(entry.id)}>🗑️</button>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}

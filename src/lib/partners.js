@@ -1,3 +1,5 @@
+import { directTotal } from './directImages.js';
+
 export const PARTNERS = [
   { id: 'mukul', name: 'Mukul' },
   { id: 'abhishek', name: 'Abhishek' },
@@ -37,10 +39,16 @@ export function ledgerBalance(entries, partnerId) {
 // Split earnings only. Receipts and payments stay with the person who handled them.
 export function settlements(profit, entries) {
   const shares = splitAmount(profit);
+  const direct = paise(directTotal(entries));
   return Object.fromEntries(PARTNERS.map(({ id }) => {
     const balance = ledgerBalance(entries, id);
     const profitShare = shares[id];
-    const settlement = (paise(profitShare) - paise(balance.net)) / 100;
-    return [id, { ...balance, profitShare, settlement }];
+    // Mukul's actual ledger already includes the debit. Remove it from the
+    // shared balance before applying the equal and opposite reimbursement.
+    const sharedNet = paise(balance.net) + (id === 'mukul' ? direct : 0);
+    const adjustment = id === 'abhishek' && direct ? -direct : direct;
+    const settlement = (paise(profitShare) - sharedNet + adjustment) / 100;
+    return [id, { ...balance, profitShare, sharedNet: sharedNet / 100,
+      directAdjustment: adjustment / 100, settlement }];
   }));
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { loadLedger } from '../lib/ledger';
 import { useAuth } from '../lib/auth';
 import { PARTNERS, SPLIT_PERCENT, settlements, splitAmount } from '../lib/partners';
 
@@ -53,7 +54,7 @@ export default function Dashboard() {
         const { data: miscExp } = await supabase.from('misc_expenses').select('*').throwOnError();
 
         // Fetch ledger entries
-        const { data: ledgerEntries } = await supabase.from('ledger_entries').select('*').throwOnError();
+        const ledgerEntries = await loadLedger();
 
         let totalRevenue = 0, totalCost = 0, totalImages = 0;
         let partnerRevenue = 0, partnerCost = 0, partnerExpenses = 0;
@@ -219,7 +220,7 @@ export default function Dashboard() {
       <h3 style={{ marginBottom: 'var(--space-md)' }}>💎 Settlement per Partner</h3>
       <div className="stats-grid settlement-grid" style={{ marginBottom: 'var(--space-lg)' }}>
         {PARTNERS.map(p => {
-          const b = ledgerBalances[p.id] || { profitShare: 0, net: 0, settlement: 0, cr: 0, db: 0 };
+          const b = ledgerBalances[p.id];
           return (
             <div key={p.id} className="glass-card">
               <h4 style={{ marginBottom: 'var(--space-sm)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -242,11 +243,19 @@ export default function Dashboard() {
                   <span className={b.profitShare >= 0 ? 'text-emerald' : 'text-rose'}>{fmt(b.profitShare)}</span>
                 </div>
                 <div className="calc-row">
-                  <span className="calc-label">Ledger (CR−DB)</span>
-                  <span className={b.net >= 0 ? 'text-amber' : 'text-cyan'}>
-                    {b.net >= 0 ? '+' : ''}{fmt(b.net)}
+                  <span className="calc-label">{b.directAdjustment ? 'Shared ledger (CR−DB)' : 'Ledger (CR−DB)'}</span>
+                  <span className={b.sharedNet >= 0 ? 'text-amber' : 'text-cyan'}>
+                    {b.sharedNet >= 0 ? '+' : ''}{fmt(b.sharedNet)}
                   </span>
                 </div>
+                {b.directAdjustment !== 0 && (
+                  <div className="calc-row">
+                    <span className="calc-label">Direct images · {b.directAdjustment > 0 ? 'reimbursement' : 'personal cost'}</span>
+                    <span className={b.directAdjustment > 0 ? 'text-emerald' : 'text-rose'}>
+                      {b.directAdjustment > 0 ? '+' : '−'}{fmt(Math.abs(b.directAdjustment))}
+                    </span>
+                  </div>
+                )}
                 <div style={{ borderTop: '1px solid var(--border-subtle)', margin: 'var(--space-xs) 0' }} />
                 <div className="calc-row total">
                   <span className="calc-label" style={{ fontSize: '0.8rem' }}>

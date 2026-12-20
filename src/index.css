@@ -1397,3 +1397,26 @@ select.form-control option {
   gap: var(--space-sm);
   flex-wrap: wrap;
 }
+
+.direct-page { max-width: 1040px; }
+.direct-totals, .direct-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+.direct-totals > div { flex: 1 1 165px; }
+.direct-totals h2, .direct-batch h4 { margin-top: 4px; }
+.direct-totals span, .direct-meta, .direct-hint {
+  color: var(--text-secondary);
+  font-size: .85rem;
+}
+.direct-hint {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border-subtle);
+  line-height: 1.55;
+}
+.direct-batch > div:first-child { flex: 1 1 185px; overflow-wrap: anywhere; }
+.direct-batch strong { font-size: 1.1rem; }
+.direct-page .btn:disabled { opacity: .55; cursor: default; }

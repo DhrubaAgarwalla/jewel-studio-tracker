@@ -72,7 +72,11 @@ export default function Settings() {
             </div>
             <div className="calc-row">
               <span className="calc-label">− Net Ledger</span>
-              <span>CR − DB for that person</span>
+              <span>Shared credits − shared debits</span>
+            </div>
+            <div className="calc-row">
+              <span className="calc-label">Direct images</span>
+              <span>+ Mukul / − Abhishek at cost</span>
             </div>
             <div className="calc-row total">
               <span className="calc-label">= Settlement</span>
