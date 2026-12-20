@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { PARTNERS, getPartnerName } from '../lib/partners';
+import { PARTNERS, SPLIT_PERCENT, settlements, splitAmount } from '../lib/partners';
 
 function StatCard({ label, value, icon, color = 'violet' }) {
   return (
-    <div className={`stat-card stat-${color}`}>
+    <div className={`stat-card ${color}`}>
       <div className="stat-icon">{icon}</div>
       <div className="stat-value">{value}</div>
       <div className="stat-label">{label}</div>
@@ -34,96 +34,93 @@ export default function Dashboard() {
   });
   const [ledgerBalances, setLedgerBalances] = useState({});
   const [recentSales, setRecentSales] = useState([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    let cancelled = false;
+    async function fetchDashboardData() {
+      try {
+        // Fetch sales
+        let query = supabase.from('sales').select('*, sale_expenses(*)');
+        if (isPartner) query = query.eq('type', 'partner');
+        const { data: sales } = await query.throwOnError();
 
-  async function fetchDashboardData() {
-    try {
-      // Fetch sales
-      let query = supabase.from('sales').select('*, sale_expenses(*)');
-      if (isPartner) query = query.eq('type', 'partner');
-      const { data: sales } = await query;
+        // Fetch expenses
+        const { data: monthlyExp } = await supabase.from('monthly_expenses').select('*').throwOnError();
+        const { data: miscExp } = await supabase.from('misc_expenses').select('*').throwOnError();
 
-      // Fetch expenses
-      const { data: monthlyExp } = await supabase.from('monthly_expenses').select('*');
-      const { data: miscExp } = await supabase.from('misc_expenses').select('*');
+        // Fetch ledger entries
+        const { data: ledgerEntries } = await supabase.from('ledger_entries').select('*').throwOnError();
 
-      // Fetch ledger entries
-      const { data: ledgerEntries } = await supabase.from('ledger_entries').select('*');
+        let totalRevenue = 0, totalCost = 0, totalImages = 0;
+        let partnerRevenue = 0, partnerCost = 0, partnerExpenses = 0;
+        let ownRevenue = 0, ownCost = 0, ownExpenses = 0;
 
-      let totalRevenue = 0, totalCost = 0, totalImages = 0;
-      let partnerRevenue = 0, partnerCost = 0, partnerExpenses = 0;
-      let ownRevenue = 0, ownCost = 0, ownExpenses = 0;
+        (sales || []).forEach(sale => {
+          const revenue = Number(sale.payment_received) || 0;
+          const cost = Number(sale.cost) || 0;
+          let saleExp = 0;
+          (sale.sale_expenses || []).forEach(e => { saleExp += Number(e.amount); });
 
-      (sales || []).forEach(sale => {
-        const revenue = Number(sale.payment_received) || 0;
-        const cost = Number(sale.cost) || 0;
-        let saleExp = 0;
-        (sale.sale_expenses || []).forEach(e => { saleExp += Number(e.amount); });
+          totalRevenue += revenue;
+          totalCost += cost;
+          totalImages += sale.images_given;
 
-        totalRevenue += revenue;
-        totalCost += cost;
-        totalImages += sale.images_given;
+          if (sale.type === 'partner') {
+            partnerRevenue += revenue;
+            partnerCost += cost;
+            partnerExpenses += saleExp;
+          } else {
+            ownRevenue += revenue;
+            ownCost += cost;
+            ownExpenses += saleExp;
+          }
+        });
 
-        if (sale.type === 'partner') {
-          partnerRevenue += revenue;
-          partnerCost += cost;
-          partnerExpenses += saleExp;
-        } else {
-          ownRevenue += revenue;
-          ownCost += cost;
-          ownExpenses += saleExp;
-        }
-      });
+        const rawMonthly = (monthlyExp || []).reduce((sum, e) => sum + Number(e.amount), 0);
+        const rawMisc = (miscExp || []).reduce((sum, e) => sum + Number(e.amount), 0);
 
-      const rawMonthly = (monthlyExp || []).reduce((sum, e) => sum + Number(e.amount), 0);
-      const rawMisc = (miscExp || []).reduce((sum, e) => sum + Number(e.amount), 0);
+        const partnerProfit = partnerRevenue - partnerCost - partnerExpenses - rawMonthly - rawMisc;
+        const ownProfit = ownRevenue - ownCost - ownExpenses;
 
-      const partnerProfit = partnerRevenue - partnerCost - partnerExpenses - rawMonthly - rawMisc;
-      const ownProfit = ownRevenue - ownCost - ownExpenses;
+        if (cancelled) return;
+        const balances = settlements(partnerProfit, ledgerEntries || []);
 
-      // Calculate ledger balances per partner
-      const balances = {};
-      PARTNERS.forEach(p => {
-        const pEntries = (ledgerEntries || []).filter(e => e.partner === p.id);
-        const cr = pEntries.filter(e => e.type === 'cr').reduce((s, e) => s + Number(e.amount), 0);
-        const db = pEntries.filter(e => e.type === 'db').reduce((s, e) => s + Number(e.amount), 0);
-        const profitShare = partnerProfit / 3;
-        const net = cr - db;
-        balances[p.id] = {
-          cr, db, net,
-          profitShare,
-          settlement: profitShare - net, // positive = gets money, negative = owes
-        };
-      });
+        setStats({
+          totalRevenue,
+          totalCost,
+          totalSales: (sales || []).length,
+          totalImages,
+          partnerRevenue,
+          partnerCost,
+          partnerExpenses,
+          partnerProfit,
+          ownRevenue,
+          ownCost,
+          ownProfit,
+          monthlyExpTotal: rawMonthly,
+          miscExpTotal: rawMisc,
+        });
 
-      setStats({
-        totalRevenue,
-        totalCost,
-        totalSales: (sales || []).length,
-        totalImages,
-        partnerRevenue,
-        partnerCost,
-        partnerProfit,
-        ownRevenue,
-        ownCost,
-        ownProfit,
-        monthlyExpTotal: rawMonthly,
-        miscExpTotal: rawMisc,
-      });
-
-      setLedgerBalances(balances);
-      setRecentSales((sales || []).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5));
-      setLoading(false);
-    } catch (err) {
-      console.error('Dashboard fetch error:', err);
-      setLoading(false);
+        setLedgerBalances(balances);
+        setRecentSales((sales || []).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5));
+        setLoading(false);
+      } catch (err) {
+        if (cancelled) return;
+        setFailed(true);
+        console.error('Dashboard fetch error:', err);
+        setLoading(false);
+      }
     }
+    fetchDashboardData();
+    return () => { cancelled = true; };
+  }, [isPartner]);
+
+  if (failed) {
+    return <div className="page-container" role="alert">Could not load the full ledger and sales data. Reload to retry.</div>;
   }
 
   if (loading) {
@@ -136,6 +133,8 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  const revenueShares = splitAmount(stats.partnerRevenue);
 
   return (
     <div className="page-container">
@@ -192,6 +191,12 @@ export default function Dashboard() {
             <span className="calc-label">Partner Cost</span>
             <span className="text-rose">{fmt(stats.partnerCost)}</span>
           </div>
+          {stats.partnerExpenses > 0 && (
+            <div className="calc-row">
+              <span className="calc-label">Sale Expenses</span>
+              <span className="text-rose">{fmt(stats.partnerExpenses)}</span>
+            </div>
+          )}
           <div className="calc-row">
             <span className="calc-label">Monthly Costs</span>
             <span className="text-rose">{fmt(stats.monthlyExpTotal)}</span>
@@ -202,7 +207,7 @@ export default function Dashboard() {
           </div>
           <div style={{ borderTop: '1px solid var(--border-subtle)', margin: 'var(--space-sm) 0' }} />
           <div className="calc-row total">
-            <span className="calc-label">Net Profit (split ÷3)</span>
+            <span className="calc-label">Net Profit ({SPLIT_PERCENT}% each)</span>
             <span className={stats.partnerProfit >= 0 ? 'text-emerald' : 'text-rose'} style={{ fontSize: '1.1rem' }}>
               {fmt(stats.partnerProfit)}
             </span>
@@ -212,21 +217,29 @@ export default function Dashboard() {
 
       {/* Settlement Cards */}
       <h3 style={{ marginBottom: 'var(--space-md)' }}>💎 Settlement per Partner</h3>
-      <div className="stats-grid" style={{ marginBottom: 'var(--space-lg)' }}>
+      <div className="stats-grid settlement-grid" style={{ marginBottom: 'var(--space-lg)' }}>
         {PARTNERS.map(p => {
           const b = ledgerBalances[p.id] || { profitShare: 0, net: 0, settlement: 0, cr: 0, db: 0 };
           return (
-            <div key={p.id} className="glass-card" style={{ minWidth: '220px' }}>
+            <div key={p.id} className="glass-card">
               <h4 style={{ marginBottom: 'var(--space-sm)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {p.name}
                 <span style={{ fontSize: '0.65rem', padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(168, 131, 255, 0.1)', color: 'var(--accent-violet)' }}>
-                  {p.split}%
+                  {SPLIT_PERCENT}%
                 </span>
               </h4>
               <div className="calc-summary" style={{ background: 'transparent', padding: 0, fontSize: '0.85rem' }}>
                 <div className="calc-row">
-                  <span className="calc-label">Profit Share</span>
-                  <span className="text-emerald">{fmt(b.profitShare)}</span>
+                  <span className="calc-label">Revenue share</span>
+                  <span>{fmt(revenueShares[p.id])}</span>
+                </div>
+                <div className="calc-row">
+                  <span className="calc-label">Costs and expenses</span>
+                  <span className="text-rose">{fmt(revenueShares[p.id] - b.profitShare)}</span>
+                </div>
+                <div className="calc-row">
+                  <span className="calc-label">Profit share</span>
+                  <span className={b.profitShare >= 0 ? 'text-emerald' : 'text-rose'}>{fmt(b.profitShare)}</span>
                 </div>
                 <div className="calc-row">
                   <span className="calc-label">Ledger (CR−DB)</span>

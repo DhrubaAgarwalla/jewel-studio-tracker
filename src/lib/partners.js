@@ -1,20 +1,46 @@
-// Partners configuration
 export const PARTNERS = [
-  { id: 'mukul', name: 'Mukul', split: 33.34 },
-  { id: 'abhishek', name: 'Abhishek', split: 33.33 },
-  { id: 'manish', name: 'Manish', split: 33.33 },
+  { id: 'mukul', name: 'Mukul' },
+  { id: 'abhishek', name: 'Abhishek' },
 ];
 
+export const SPLIT_PERCENT = 100 / PARTNERS.length;
+
 export function getPartnerName(id) {
-  const p = PARTNERS.find(p => p.id === id);
-  return p ? p.name : id;
+  return PARTNERS.find(p => p.id === id)?.name ?? id;
 }
 
-export function getPartnerBadgeColor(id) {
-  switch (id) {
-    case 'mukul': return 'violet';
-    case 'abhishek': return 'cyan';
-    case 'manish': return 'amber';
-    default: return 'own';
+function paise(amount) {
+  return Math.round(Number(amount) * 100);
+}
+
+// Distribute any indivisible paise in partner order, including for losses.
+export function splitAmount(amount) {
+  const total = paise(amount);
+  const base = Math.trunc(total / PARTNERS.length);
+  const remainder = total % PARTNERS.length;
+  return Object.fromEntries(PARTNERS.map(({ id }, i) => {
+    const extra = i < Math.abs(remainder) ? Math.sign(remainder) : 0;
+    return [id, (base + extra) / 100];
+  }));
+}
+
+export function ledgerBalance(entries, partnerId) {
+  let cr = 0, db = 0;
+  for (const entry of entries) {
+    if (entry.partner !== partnerId) continue;
+    if (entry.type === 'cr') cr += paise(entry.amount);
+    if (entry.type === 'db') db += paise(entry.amount);
   }
+  return { totalCr: cr / 100, totalDb: db / 100, net: (cr - db) / 100 };
+}
+
+// Split earnings only. Receipts and payments stay with the person who handled them.
+export function settlements(profit, entries) {
+  const shares = splitAmount(profit);
+  return Object.fromEntries(PARTNERS.map(({ id }) => {
+    const balance = ledgerBalance(entries, id);
+    const profitShare = shares[id];
+    const settlement = (paise(profitShare) - paise(balance.net)) / 100;
+    return [id, { ...balance, profitShare, settlement }];
+  }));
 }

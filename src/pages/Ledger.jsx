@@ -1,21 +1,19 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../lib/auth';
 import { useToast } from '../components/Toast';
-import { PARTNERS, getPartnerName, getPartnerBadgeColor } from '../lib/partners';
+import { PARTNERS, getPartnerName, ledgerBalance } from '../lib/partners';
 import Modal from '../components/Modal';
 
 export default function Ledger() {
-  const { isAdmin } = useAuth();
   const { addToast } = useToast();
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [activeTab, setActiveTab] = useState('mukul');
+  const [activeTab, setActiveTab] = useState(PARTNERS[0].id);
 
   const [form, setForm] = useState({
-    partner: 'mukul',
+    partner: PARTNERS[0].id,
     type: 'db',
     amount: '',
     payment_method: 'upi',
@@ -117,15 +115,7 @@ export default function Ledger() {
   // Filter entries by active tab
   const tabEntries = entries.filter(e => e.partner === activeTab);
 
-  // Calculate totals per partner
-  function getPartnerBalance(partnerId) {
-    const partnerEntries = entries.filter(e => e.partner === partnerId);
-    const totalCr = partnerEntries.filter(e => e.type === 'cr').reduce((sum, e) => sum + Number(e.amount), 0);
-    const totalDb = partnerEntries.filter(e => e.type === 'db').reduce((sum, e) => sum + Number(e.amount), 0);
-    return { totalCr, totalDb, net: totalCr - totalDb };
-  }
-
-  const currentBalance = getPartnerBalance(activeTab);
+  const currentBalance = ledgerBalance(entries, activeTab);
 
   if (loading) {
     return (
@@ -151,7 +141,7 @@ export default function Ledger() {
       {/* Partner Tabs */}
       <div className="filter-tabs">
         {PARTNERS.map(p => {
-          const bal = getPartnerBalance(p.id);
+          const bal = ledgerBalance(entries, p.id);
           return (
             <button
               key={p.id}

@@ -2,8 +2,23 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../components/Toast';
-import { PARTNERS, getPartnerName } from '../lib/partners';
+import { PARTNERS, SPLIT_PERCENT, getPartnerName, splitAmount } from '../lib/partners';
 import Modal from '../components/Modal';
+
+function ProfitSplit({ profit, fmt }) {
+  const shares = splitAmount(profit);
+  return (
+    <div className="calc-summary mt-md">
+      <h4 className="text-violet">Profit per partner</h4>
+      {PARTNERS.map(p => (
+        <div className="calc-row" key={p.id}>
+          <span className="calc-label">{p.name} · {SPLIT_PERCENT}%</span>
+          <span className={shares[p.id] >= 0 ? 'text-emerald' : 'text-rose'}>{fmt(shares[p.id])}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Sales() {
   const { isAdmin, isPartner } = useAuth();
@@ -111,7 +126,7 @@ export default function Sales() {
         partner_cost: Number(form.cost) || 0,
         our_cost_per_img: Number(form.cost_per_img) || 0,
         partner_cost_per_img: Number(form.cost_per_img) || 0,
-        profit_split_percent: 0,
+        profit_split_percent: form.type === 'partner' ? SPLIT_PERCENT : 0,
       };
 
       let saleId;
@@ -226,9 +241,8 @@ export default function Sales() {
     });
 
     const profit = revenue - cost - totalExpenses;
-    const perPerson = profit / 3;
 
-    return { revenue, cost, totalExpenses, profit, perPerson };
+    return { revenue, cost, totalExpenses, profit };
   }
 
   function calcSaleTotals(sale) {
@@ -241,9 +255,8 @@ export default function Sales() {
     });
 
     const profit = revenue - cost - totalExp;
-    const perPerson = profit / 3;
 
-    return { revenue, cost, totalExp, profit, perPerson };
+    return { revenue, cost, totalExp, profit };
   }
 
   const filtered = sales.filter(sale => {
@@ -506,17 +519,7 @@ export default function Sales() {
               <span className="calc-label">Profit</span>
               <span className={totals.profit >= 0 ? 'text-emerald' : 'text-rose'}>{fmt(totals.profit)}</span>
             </div>
-            {form.type === 'partner' && totals.profit !== 0 && (
-              <div className="calc-summary" style={{ marginTop: 'var(--space-sm)', border: '1px solid rgba(168, 131, 255, 0.2)', background: 'rgba(168, 131, 255, 0.04)' }}>
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-violet)', marginBottom: 'var(--space-sm)' }}>💎 Per Person (÷3)</div>
-                {PARTNERS.map(p => (
-                  <div className="calc-row" key={p.id}>
-                    <span className="calc-label">{p.name}</span>
-                    <span className={totals.perPerson >= 0 ? 'text-emerald' : 'text-rose'} style={{ fontWeight: 600 }}>{fmt(totals.perPerson)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            {form.type === 'partner' && <ProfitSplit profit={totals.profit} fmt={fmt} />}
             {form.type === 'own' && (
               <div className="calc-row" style={{ marginTop: 'var(--space-sm)' }}>
                 <span className="calc-label" style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)' }}>100% Admin Profit</span>
@@ -577,17 +580,7 @@ export default function Sales() {
                   <span className="calc-label">Profit</span>
                   <span className={t.profit >= 0 ? 'text-emerald' : 'text-rose'}>{fmt(t.profit)}</span>
                 </div>
-                {viewSale.type === 'partner' && (
-                  <div className="calc-summary" style={{ marginTop: 'var(--space-sm)', border: '1px solid rgba(168, 131, 255, 0.2)', background: 'rgba(168, 131, 255, 0.04)' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-violet)', marginBottom: 'var(--space-sm)' }}>💎 Per Person (÷3)</div>
-                    {PARTNERS.map(p => (
-                      <div className="calc-row" key={p.id}>
-                        <span className="calc-label">{p.name}</span>
-                        <span className={t.perPerson >= 0 ? 'text-emerald' : 'text-rose'} style={{ fontWeight: 600 }}>{fmt(t.perPerson)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {viewSale.type === 'partner' && <ProfitSplit profit={t.profit} fmt={fmt} />}
                 {viewSale.type === 'own' && (
                   <div className="calc-row" style={{ marginTop: 'var(--space-sm)' }}>
                     <span className="calc-label" style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)' }}>100% Admin Profit</span>

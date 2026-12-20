@@ -1384,3 +1384,16 @@ select.form-control option {
     max-width: 100%;
   }
 }
+
+/* Keep a full row for each settlement on small screens. */
+@media (max-width: 600px) {
+  .stats-grid.settlement-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+  }
+}
+
+.settlement-grid .calc-row {
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
